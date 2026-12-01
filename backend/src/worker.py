@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
         with suppress(asyncio.CancelledError):
             await worker_task
 
-app = FastAPI(title="Quotes Scraper Worker")
+app = FastAPI(title="Quotes Scraper Worker", lifespan=lifespan)
 
 @app.get("/health")
 async def worker_health() -> dict[str, str]:
