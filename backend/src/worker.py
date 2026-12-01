@@ -1,13 +1,42 @@
-"""Asyncio worker loop that consumes jobs from the queue."""
+"""Asyncio worker loop that consumes jobs from the queue.
+
+Can run either as a plain background process (``python -m src.worker``) or as
+a Render Web Service — in that mode it opens an HTTP port (required by Render)
+and runs the queue loop in the background.
+"""
 
 import asyncio
 import json
 import logging
+import os
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import FastAPI
 
 from . import db, queue, scraper
 from .config import JOB_TIMEOUT_SECONDS, WORKER_POLL_INTERVAL
 
 logger = logging.getLogger(__name__)
+
+app = FastAPI(title="Quotes Scraper Worker")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start the queue consumer in the background alongside the HTTP server."""
+    worker_task = asyncio.create_task(worker_loop())
+    try:
+        yield
+    finally:
+        worker_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker_task
+
+
+@app.get("/health")
+async def worker_health() -> dict[str, str]:
+    """Simple health endpoint so Render considers the service healthy."""
+    return {"status": "ok"}
 
 
 def _parse_payload(message: dict) -> dict | None:
@@ -77,3 +106,20 @@ async def worker_loop() -> None:
             logger.exception("Critical error in worker loop")
 
         await asyncio.sleep(WORKER_POLL_INTERVAL)
+
+
+def run() -> None:
+    """Run the worker as a standalone process (e.g. a separate Render service).
+
+    On Render this opens the required HTTP port and runs the queue loop in the
+    background. Locally you can also run ``asyncio.run(worker_loop())`` directly
+    if you don't need the HTTP server.
+    """
+    import uvicorn
+
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run("src.worker:app", host="0.0.0.0", port=port)
+
+
+if __name__ == "__main__":
+    run()

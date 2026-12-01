@@ -4,8 +4,14 @@ install:
 	cd backend && pip install -e ".[dev]"
 	cd frontend && npm install
 
-dev:
+dev-api:
 	cd backend && uvicorn src.api:app --reload --port 8000
+
+dev-worker:
+	cd backend && uv run src.worker:run
+
+dev: dev-api
+	@echo "API running on :8000. Run 'make dev-worker' in another terminal for the worker."
 
 lint:
 	cd backend && ruff check src/ && mypy src/

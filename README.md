@@ -3,8 +3,11 @@
 Асинхронный парсер цитат с фронтендом на Vue и API/воркером на FastAPI.
 
 ```text
-Vue (GitHub Pages) -> FastAPI + worker (Render) -> Supabase Postgres + pgmq
-                                               \-> Cloudflare Browser Rendering
+Vue (GitHub Pages) -> FastAPI (Render) -> Supabase Postgres + pgmq
+                                      \-> Cloudflare Browser Rendering
+
+Worker (Render, отдельный сервис) -> Supabase pgmq (читает задачи)
+                                     -> Supabase Postgres (пишет статус/результат)
 ```
 
 ## Стек технологий
@@ -20,7 +23,10 @@ Vue (GitHub Pages) -> FastAPI + worker (Render) -> Supabase Postgres + pgmq
 
 ```text
 backend/
-  src/            FastAPI-приложение, воркер, парсер, клиенты БД и очереди
+  src/
+    api.py        FastAPI-приложение (только HTTP API, без воркера)
+    worker.py     standalone-воркер (отдельный процесс/сервис)
+    db.py, queue.py, scraper.py, config.py, models.py
   tests/          юнит-тесты
   pyproject.toml
   .env.example
@@ -105,7 +111,7 @@ API_URL=http://localhost:8000 make smoke
 
 ## Деплой (развёртывание)
 
-### Бэкенд на Render
+### Бэкенд API на Render (сервис 1)
 
 - Команда сборки (Build command): `cd backend && pip install -e .`
 - Команда запуска (Start command): `uvicorn src.api:app --host 0.0.0.0 --port $PORT`
@@ -113,6 +119,15 @@ API_URL=http://localhost:8000 make smoke
 - Задайте переменные окружения бэкенда в панели управления Render.
 - Настройте cron-задачу в Supabase для регулярного пинга `/health` (keepalive),
   если бесплатный сервис не должен засыпать (см. конец файла `scripts/setup_supabase.sql`).
+
+### Воркер на Render (сервис 2)
+
+- Команда сборки (Build command): `cd backend && pip install -e .`
+- Команда запуска (Start command): `uv run src.worker:run` (или скрипт `quotes-worker`)
+- Те же переменные окружения, что и у API (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CF_*` и т.д.)
+- Воркер не открывает HTTP-порты; он только читает очередь pgmq и пишет в Supabase.
+
+Оба сервиса можно масштабировать независимо: если опроса/скрапинга становится много, добавляйте инстансов воркера, не трогая API.
 
 ### Фронтенд на GitHub Pages
 

@@ -29,6 +29,7 @@ dev = [
 
 [project.scripts]
 quotes-api = "src.api:run"
+quotes-worker = "src.worker:run"
 
 [build-system]
 requires = ["hatchling"]

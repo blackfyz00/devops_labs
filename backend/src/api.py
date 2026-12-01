@@ -1,10 +1,9 @@
 """FastAPI application and job routes."""
 
-import asyncio
 import logging
 import os
 import uuid
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,7 +11,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import db, queue
 from .config import get_settings
 from .models import JobCreateRequest, JobResponse, JobStatusResponse
-from .worker import worker_loop
 
 logger = logging.getLogger(__name__)
 
@@ -24,16 +22,10 @@ def _cors_origins() -> list[str]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize storage and queue, then run the background worker."""
+    """Initialize storage and queue."""
     await db.init_db()
     await queue.init_queue()
-    worker_task = asyncio.create_task(worker_loop())
-    try:
-        yield
-    finally:
-        worker_task.cancel()
-        with suppress(asyncio.CancelledError):
-            await worker_task
+    yield
 
 
 app = FastAPI(title="Quotes Scraper API", version="0.1.0", lifespan=lifespan)
