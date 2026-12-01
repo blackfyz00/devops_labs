@@ -18,9 +18,6 @@ from .config import JOB_TIMEOUT_SECONDS, WORKER_POLL_INTERVAL
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Quotes Scraper Worker")
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Start the queue consumer in the background alongside the HTTP server."""
@@ -32,6 +29,7 @@ async def lifespan(app: FastAPI):
         with suppress(asyncio.CancelledError):
             await worker_task
 
+app = FastAPI(title="Quotes Scraper Worker")
 
 @app.get("/health")
 async def worker_health() -> dict[str, str]:
